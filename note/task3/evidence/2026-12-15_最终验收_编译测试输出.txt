@@ -1,0 +1,176 @@
+验收复核日期：2026-12-15（Asia/Shanghai）
+工作目录：/home/bobor/Project-Prometheus
+说明：教练只读复核用户最终完成后的源码；编译产物仅放在 /tmp，不写入仓库。
+
+=== 源码属性 ===
+size=2283 bytes mtime=2026-12-15 21:29:27.606444384 +0800
+70deebf06c6c48f0fcc7089de2d92af3cc22004e3ddcd59703f3383431b83f0c  labs/w02/rv_decode_r.c
+
+=== 编译器 ===
+gcc (Ubuntu 11.4.0-1ubuntu1~22.04.4) 11.4.0
+
+=== 编译命令 ===
+gcc -std=c11 -Wall -Wextra -Wpedantic -O0 -g labs/w02/rv_decode_r.c -o /tmp/rv_decode_r_review_final
+exit=0
+--- stderr（若为空即无警告/错误）---
+--- file ---
+/tmp/rv_decode_r_review_final: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=33346107429fc0ce49a0cece234f7e61300ba94e, for GNU/Linux 3.2.0, with debug_info, not stripped
+--- sha256 ---
+26c70579841f46bd047da06ee5fb0a2469414d978a53d97efe91212ea93e6827  /tmp/rv_decode_r_review_final
+
+=== 一、任务卡六条输入（均从命令行参数传递）===
+$ /tmp/rv_decode_r_review_final 00f707b3
+exit=0
+--- stdout ---
+opcode:33
+funct7:0  funct3:0
+rd=x15  rs1=x14  rs2=x15
+ADD!
+--- stderr ---
+
+$ /tmp/rv_decode_r_review_final 40f707b3
+exit=0
+--- stdout ---
+opcode:33
+funct7:20  funct3:0
+rd=x15  rs1=x14  rs2=x15
+SUB!
+--- stderr ---
+
+$ /tmp/rv_decode_r_review_final 007342b3
+exit=0
+--- stdout ---
+opcode:33
+funct7:0  funct3:4
+rd=x5  rs1=x6  rs2=x7
+Unknown!
+--- stderr ---
+
+$ /tmp/rv_decode_r_review_final 003110b3
+exit=0
+--- stdout ---
+opcode:33
+funct7:0  funct3:1
+rd=x1  rs1=x2  rs2=x3
+Unknown!
+--- stderr ---
+
+$ /tmp/rv_decode_r_review_final 00b636b3
+exit=0
+--- stdout ---
+opcode:33
+funct7:0  funct3:3
+rd=x13  rs1=x12  rs2=x11
+Unknown!
+--- stderr ---
+
+$ /tmp/rv_decode_r_review_final fd010113
+exit=1
+--- stdout ---
+NO R-type!
+--- stderr ---
+
+=== 二、参数错误与非 R-type 边界 ===
+--- 无参数 ---
+exit=1
+--- stdout ---
+Wrong!
+--- stderr ---
+
+--- 多一个参数：00f707b3 extra ---
+exit=1
+--- stdout ---
+Wrong!
+--- stderr ---
+
+--- 空字符串 ---
+exit=1
+--- stdout ---
+Wrong!
+--- stderr ---
+
+--- 非十六进制：zz ---
+exit=1
+--- stdout ---
+Wrong!
+--- stderr ---
+
+--- 尾部垃圾：00f707b3zz ---
+exit=1
+--- stdout ---
+Wrong!
+--- stderr ---
+
+--- 只有前缀：0x ---
+exit=1
+--- stdout ---
+Wrong!
+--- stderr ---
+
+--- 超过32位：0x100000000 ---
+exit=1
+--- stdout ---
+Wrong!
+--- stderr ---
+
+--- 超过unsigned long：32个f ---
+exit=1
+--- stdout ---
+Wrong!
+--- stderr ---
+
+--- 合法十六进制但非R：0xffffffff ---
+exit=1
+--- stdout ---
+NO R-type!
+
+--- stderr ---
+
+=== 三、可选格式边界（不阻断本次任务卡验收）===
+--- 带可选0x前缀：0x00f707b3 ---
+exit=0
+--- stdout ---
+opcode:33
+funct7:0  funct3:0
+rd=x15  rs1=x14  rs2=x15
+ADD!
+
+--- stderr ---
+
+--- 大写十六进制+前缀：0X40F707B3 ---
+exit=0
+--- stdout ---
+opcode:33
+funct7:20  funct3:0
+rd=x15  rs1=x14  rs2=x15
+SUB!
+
+--- stderr ---
+
+--- strtoul会接受的前导空白：' 00f707b3' ---
+exit=0
+--- stdout ---
+opcode:33
+funct7:0  funct3:0
+rd=x15  rs1=x14  rs2=x15
+ADD!
+
+--- stderr ---
+
+--- strtoul会接受的正号：+00f707b3 ---
+exit=0
+--- stdout ---
+opcode:33
+funct7:0  funct3:0
+rd=x15  rs1=x14  rs2=x15
+ADD!
+
+--- stderr ---
+
+--- 带负号：-1 ---
+exit=1
+--- stdout ---
+Wrong!
+--- stderr ---
+
+=== 结束 ===

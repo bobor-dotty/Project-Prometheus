@@ -1,0 +1,71 @@
+任务卡 03 教学对话关键原文与时间线
+整理日期：2026-12-15（Asia/Shanghai）
+说明：下面“用户原话”逐字来自本会话可见消息；教练发言只列主题/验收结论摘要，不是逐字稿。引号内不补字、不改错别字。
+
+一、任务卡布置
+时间：2026-12-15 19:54—19:56 左右
+用户：“下一个任务”
+教练：发布《任务卡 03：把位段表变成 C 译码器》，要求新建 labs/w02/rv_decode_r.c，在 WSL 宿主机用 gcc 编译；从命令行接收 32 位十六进制指令字，提取并打印 R 型六字段、识别 add/sub/unknown、拒绝非 R 型与非法参数并返回非零；六条自测向量与两道解释题见任务卡（要点已在 01 任务卡记录 §1、§2、§6 归档）。
+
+二、第一次提交：20:43
+用户：“我已经尽力完成了，但还是报错，请你检查吧”
+教练（只读复核后的验收结论摘要）：初版源码宿主 gcc 可以编译，但仓库里的 labs/w02/rv_decode_r 是 RISC-V ELF，不是本机可执行；源码仍有 main/scanf、__uint32_t、0100000、rs2 缺 x、所有路径 return 0 等问题；未通过。用户当时未贴出具体报错字符串；上述“file 为 RISC-V”等为教练只读检查所见。
+备注：用户原消息要求“检查一下”，并未附终端输出原文。
+
+三、第二次提交：20:49
+用户：“我尽我所能修改了，再检查”
+教练（验收结论摘要）：已有进展——生成物现为 x86-64，已用 <stdint.h>/uint32_t，rs2 有 x 并补换行；但 main 仍用 scanf 不从 argv 读、SUB 分支写成 0x0100000（=1048576 而非 0x20）、错误路径仍 return 0；仍未通过。教练给出后续修改方向。
+
+四、围绕命令行参数与检查的提问与讲解
+时间：2026-12-15 20:50
+用户：“main 仍然没有接收命令行参数是什么意思？”
+教练讲解要点：终端里 /tmp/rv_decode_r 00f707b3 是程序名+命令行参数；argc=2、argv[0]=程序名、argv[1]="00f707b3"、argv[argc]=NULL。当前 int main() 不声明 argc/argv 就没有变量可接收；scanf 读的是标准输入，不会自动读命令行。给出对照表：命令行 argv vs 标准输入（键盘、管道、重定向）。
+
+时间：2026-12-15 21:09
+用户：“在和我讲一讲命令行参数的相关语法和细节”
+教练讲解要点：shell 按空格分词，引号/反斜杠保留空格，重定向/管道不属于 argv；标准 main 签名 int main(int argc, char *argv[]) 与 char **argv 等价；argv[i] 是 char * 字符串不是整数；不能越界读 argv[1]，argv[argc]==NULL；给出只用于观察 argc/argv 的小实验；介绍 strtoul(nptr,&end,16) 返回 unsigned long、endptr/errno/ERANGE/UINT32_MAX 检查，以及返回值约定（成功 0，失败非零，echo $?）。
+
+时间：2026-12-15 21:13
+用户：“对于我的程序，怎么改”
+教练按当前源码列出 5 处：
+1) 加 <stdlib.h>、<errno.h>；
+2) int main(int argc, char *argv[])；
+3) 删 scanf，改 if(argc!=2) 先拒绝，errno=0; char *end; unsigned long v=strtoul(argv[1],&end,16); 再逐一检查 end==argv[1]、*end!='\0'、errno==ERANGE||v>UINT32_MAX，全部通过后 uint32_t instruction=(uint32_t)v; 原有掩码保留；
+4) SUB 的 case 0x0100000 改 case 0x20；
+5) 参数/非 R 型错误路径 return 1。
+强调改入口而不是推翻位段提取；编译到 /tmp；不要提交可执行文件。
+
+时间：2026-12-15 21:17
+用户：“/tmp是什么，我的仓库没有呀”
+教练讲解要点：/tmp 是 WSL 根目录 / 下的系统临时目录，不在 /home/bobor/Project-Prometheus 仓库内，仓库里没有它正常；gcc ... -o /tmp/rv_decode_r 只是把临时可执行文件放仓库外；/tmp 已存在不用创建；ls -l /tmp/rv_decode_r 可看；WSL 重启可能消失，重编即可。
+
+时间：2026-12-15 21:24
+用户：“检查部分怎么写，我毫无头绪，和我讲讲逻辑”
+教练讲解要点：检查分两层——参数格式（入口是否恰好 1 个；是否 32 位十六进制）与指令含义（opcode）；strtoul 返回“值”、end 指出停在哪、errno 报告范围错误。四道最低检查：
+① if(argc!=2) 无参/多参拒绝；
+② if(end==argv[1]) 没读到数字（zz、空串）拒绝；
+③ if(*end!='\0') 读到一半有尾部垃圾（00f707b3zz）拒绝；
+④ if(errno==ERANGE || v>UINT32_MAX) 超范围拒绝（64 位 unsigned long 能装 0x100000000，所以不能只靠 ERANGE）。
+给坏输入→拦截条件对照表；强调任一失败立即 return 1 不再用该值；说明 strtoul 还宽容前导空格/+，严格语法可预扫（当时标为后续可选加固）。
+
+五、最终提交：2026-12-15 21:29—21:30
+用户：“我已完成，检查一下”
+教练只读复核：宿主 gcc -std=c11 -Wall -Wextra -Wpedantic -O0 -g 编译 exit0、stderr 空；file 为 x86-64；六条向量：
+  00f707b3 → opcode:33 funct7:0 funct3:0 rd=x15 rs1=x14 rs2=x15 ADD! exit0
+  40f707b3 → opcode:33 funct7:20 funct3:0 rd=x15 rs1=x14 rs2=x15 SUB! exit0
+  007342b3 → opcode:33 funct7:0 funct3:4 rd=x5 rs1=x6 rs2=x7 Unknown! exit0
+  003110b3 → opcode:33 funct7:0 funct3:1 rd=x1 rs1=x2 rs2=x3 Unknown! exit0
+  00b636b3 → opcode:33 funct7:0 funct3:3 rd=x13 rs1=x12 rs2=x11 Unknown! exit0
+  fd010113 → NO R-type! exit1
+非法输入：无参数/多参数/空串/zz/00f707b3zz/0x/0x100000000/32个f → Wrong! exit1；0xffffffff → NO R-type! exit1。
+可选边界：0x00f707b3、0X40F707B3 正常；strtoul 接受的前导空格与 + 仍被接受（exit0），记作后续加固，不阻断本次代码复核。
+教练结论：代码实测对了；但任务卡要求你用自己的话回答的两道解释题 + 最易错点尚未提交，所以代码通过、正式验收待你口头作答。未提交 Git。
+
+六、整理请求：2026-12-15 21:33
+用户：“把关于任务三的所有对话总结，总结所有的语法知识点，代码逻辑和我的困惑到note里”
+教练：按该明确要求在 note/task3/ 生成 README、任务卡学习记录、4 个 BUG、3 个概念/自测文档与证据快照；未改用户源码，未 Git 提交，等用户自答后再正式通过。
+
+七、可供逐字引用的文件（本目录）
+- evidence/2026-12-15_最终验收_编译测试输出.txt：最终六向量/非法输入/边界完整 stdout、stderr、退出码、file、哈希。
+- evidence/2026-12-15_最终源码_rv_decode_r.c.txt：最终源码逐字快照（SHA-256 70deebf06c6c48f0fcc7089de2d92af3cc22004e3ddcd59703f3383431b83f0c）。
+- evidence/2026-12-15_教学对话关键原文.txt：本文件（用户逐字原话 + 教练讲解摘要 + 时间线）。

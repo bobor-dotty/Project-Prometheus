@@ -1,0 +1,98 @@
+2026-12-15 任务卡 03 错误版本复核摘录
+====================================
+说明：以下为当天教练只读复核工具输出的关键摘录，不是今天重跑旧程序的输出。
+摘录只保留与错误程序 v1、v2 有关的证据；完整档案见 note/task3/02_错误版本对照_三轮程序与原因.md。
+
+[第一次提交 v1，20:43 后复核]
+--------------------------------
+1) 仓库可执行文件类型
+   labs/w02/rv_decode_r: ELF 64-bit LSB pie executable, UCB RISC-V, RVC, double-float ABI, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux-riscv64-lp64d.so.1, ..., for GNU/Linux 4.15.0
+
+2) 在 WSL x86-64 宿主直接运行该文件
+   bash: line 1: /home/bobor/Project-Prometheus/labs/w02/rv_decode_r: cannot execute binary file: Exec format error
+   existing_run_exit=126
+
+3) 用宿主 gcc 另编到 /tmp 后，按 argv 调用
+   /tmp/rv_decode_r_review 00f707b3
+   stdout: NO R-type!
+   exit=0
+
+4) 同一宿主重编产物改用 stdin 给输入
+   stdin: 0x00f707b3
+   stdout:
+   opcode:33
+   funct7:0  funct3:0
+   rd=x15  rs1=x14  rs2=15
+   ADD!
+   （ADD! 后没有换行，rs2 没有 x 前缀）
+
+   stdin: 0x40f707b3
+   stdout:
+   opcode:33
+   funct7:20  funct3:0
+   rd=x15  rs1=x14  rs2=15
+   Unknown!
+
+5) 原始源码 v1 捕获（50 行，1,380 B，末尾无换行、部分行有尾随空格）
+   原始逐行读取输出已恢复为：
+   note/task3/evidence/2026-12-15_错误版本v1_原始程序.c.txt
+   恢复文本 SHA-256: 2592ee2990439a8c71008412dfb992338e5fee477b7b9bbd1425189aa843c5ec
+
+[第二次提交 v2，20:49 后复核]
+--------------------------------
+1) 宿主工具链与全新编译
+   gcc (Ubuntu 11.4.0-1ubuntu1~22.04.4) 11.4.0
+   gcc -std=c11 -Wall -Wextra -Wpedantic -O0 -g labs/w02/rv_decode_r.c -o /tmp/rv_decode_r_review2
+   compile_rc=0
+   /tmp/rv_decode_r_review2: ELF 64-bit LSB pie executable, x86-64, ...
+   （repo 中旧可执行文件 20:44:28；当前源码 20:48:37，所以旧产物不是当前源码的实测对象）
+
+2) 用新编的 v2 做数值核对
+   0x0100000 = 1048576 ; 0x20 = 32 ; 0x8000 = 32768
+   （源码第 31 行是 case 0x0100000:，不是 SUB 的 0x20）
+
+3) 按任务规格用 argv 传十六进制指令字（每次均：stdout | NO R-type! | stderr 空 | exit=0）
+   00f707b3 -> NO R-type!
+   40f707b3 -> NO R-type!
+   007342b3 -> NO R-type!
+   003110b3 -> NO R-type!
+   00b636b3 -> NO R-type!
+   fd010113 -> NO R-type!
+   0x00f707b3 -> NO R-type!
+   0 -> NO R-type!
+   1 -> NO R-type!
+   0xffffffff -> NO R-type!
+   zz -> NO R-type!
+   00f707b3zz -> NO R-type!
+
+4) 用 stdin 给输入（v2 实际还依赖 scanf 的通道）
+   stdin 0x00f707b3 ->
+     opcode:33
+     funct7:0  funct3:0
+     rd=x15  rs1=x14  rs2=x15
+     ADD!
+     exit=0
+   stdin 0x40f707b3 ->
+     opcode:33
+     funct7:20  funct3:0
+     rd=x15  rs1=x14  rs2=x15
+     Unknown!
+     exit=0
+   stdin 0x007342b3 -> fields rd=x5 rs1=x6 rs2=x7 funct3=4 funct7=0 -> Unknown! exit=0
+   stdin 0x003110b3 -> fields rd=x1 rs1=x2 rs2=x3 funct3=1 funct7=0 -> Unknown! exit=0
+   stdin 0x00b636b3 -> fields rd=x13 rs1=x12 rs2=x11 funct3=3 funct7=0 -> Unknown! exit=0
+   stdin 0xfd010113 -> NO R-type! exit=0
+   stdin 空 / zz / 100000000 / 0x -> 均 NO R-type! exit=0
+   （stdin 所有非法/非 R 型同样返回 0；并且没有检查 scanf 的返回值）
+
+5) 原始源码 v2 捕获（51 行，1,390 B，末尾无换行、第21与49行有尾随空格）
+   原始逐行读取输出已恢复为：
+   note/task3/evidence/2026-12-15_错误版本v2_原始程序.c.txt
+   SHA-256: 23066818715b1a8e81002359ca9d7e34f63b16331a2b78fee0ff6c3edec3c792
+   （与 20:48:37 当时的原始哈希记录一致，逐字节相同）
+
+[最终通过版，21:29 保存，21:33 复核]
+--------------------------------
+   76 行，2,283 B，SHA-256 70deebf06c6c48f0fcc7089de2d92af3cc22004e3ddcd59703f3383431b83f0c
+   最终完整实测输出另见 evidence/2026-12-15_最终验收_编译测试输出.txt。
+   本文件不是新的实测记录；只是将上述两次只读复核中已经出现的观测汇总到一处，便于对照。

@@ -1,0 +1,50 @@
+#include<stdio.h>
+
+int main(){
+    __uint32_t instruction;
+    scanf("0x%x",&instruction);
+    __uint32_t mask_opcode = 0x0000007f;
+    __uint32_t mask_rd = 0x00000f80;
+    __uint32_t mask_funct3 = 0x00007000;
+    __uint32_t mask_rs1 = 0x000f8000;
+    __uint32_t mask_rs2 = 0x01f00000;
+    __uint32_t mask_funct7 = 0xfe000000;
+
+    __uint32_t opcode = instruction & mask_opcode;
+    __uint32_t rd = (instruction & mask_rd)>>7;
+    __uint32_t funct3 = (instruction & mask_funct3)>>12;
+    __uint32_t rs1 = (instruction & mask_rs1)>>15;
+    __uint32_t rs2 = (instruction & mask_rs2)>>20;
+    __uint32_t funct7 = (instruction & mask_funct7)>>25;
+    switch(opcode){
+        case 0x33: 
+        printf("opcode:%x\n",opcode);
+        printf("funct7:%x  funct3:%x\n",funct7,funct3);
+        printf("rd=x%d  rs1=x%d  rs2=%d\n",rd,rs1,rs2);
+        switch(funct3){
+            case 000:
+            switch(funct7){
+                case 0000000:
+                printf("ADD!");
+                break;
+                case 0100000:
+                printf("SUB!");
+                break;
+                default:
+                printf("Unknown!");
+                break;
+            }
+            break;
+            default:
+            printf("Unknown!");
+            break;
+        }
+        break;
+        default:
+        printf("NO R-type!");
+        break;
+
+    }
+    
+    return 0;
+}
